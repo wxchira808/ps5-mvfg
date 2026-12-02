@@ -30,15 +30,21 @@ jobs:
           sudo ln -sf /usr/bin/llvm-nm-18 /usr/local/bin/llvm-nm
           sudo ln -sf /usr/bin/llvm-config-18 /usr/local/bin/llvm-config
 
-      - name: Setup SDKs and build Lossless-free MVFG ELF
+      - name: Setup SDKs and build 13.60 Lossless-free MVFG ELF
         run: |
           bash toolchain/setup.sh
+          python3 -c '
+          p = "native/m2r/fw_profiles.h"
+          s = open(p).read()
+          s = s.replace("{0x13000000u", "{0x13600000u, \"13.60\", 1, UINT64_C(0x800299610), 4, 12, 0},\n    {0x13000000u", 1)
+          open(p, "w").write(s)
+          '
           sed -i 's/export G6_MULTIGEN=1 G6_INLINE=1 G6_MVFG=1/export G6_MULTIGEN=1 G6_INLINE=1 G6_MVFG=1 G6_NO_LSFG=1/' toolchain/build-all.sh
-          sed -i 's/VARIANT=120 TESTER=1/NO_LSFG=1 VARIANT=120 TESTER=1/' toolchain/build-all.sh
+          sed -i 's/VARIANT=120 TESTER=1/NO_LSFG=1 VARIANT=120 TESTER=1 DIAG=1/' toolchain/build-all.sh
           PS5SX2="$PWD/_ps5sx2" bash toolchain/build-all.sh
 
       - name: Upload ELF artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ps5-fg-mvfg-nolossless-elf
+          name: ps5-fg-mvfg-nolossless-1360-elf
           path: native/one/ps5-fg*.elf
