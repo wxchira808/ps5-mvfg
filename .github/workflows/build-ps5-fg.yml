@@ -1,0 +1,39 @@
+name: Build ps5-fg-tester.elf
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+
+      - name: Checkout PS5SX2
+        uses: actions/checkout@v4
+        with:
+          repository: Swordpdf/PS5SX2
+          path: _ps5sx2
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18-dev glslang-tools spirv-tools zlib1g-dev curl unzip python3
+          sudo ln -sf /usr/bin/clang-18 /usr/local/bin/clang
+          sudo ln -sf /usr/bin/clang++-18 /usr/local/bin/clang++
+          sudo ln -sf /usr/bin/ld.lld-18 /usr/local/bin/ld.lld
+          sudo ln -sf /usr/bin/llvm-nm-18 /usr/local/bin/llvm-nm
+          sudo ln -sf /usr/bin/llvm-config-18 /usr/local/bin/llvm-config
+
+      - name: Setup SDKs and build ps5-fg-tester.elf
+        run: |
+          bash toolchain/setup.sh
+          PS5SX2="$PWD/_ps5sx2" bash toolchain/build-all.sh
+
+      - name: Upload ELF artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps5-fg-tester-elf
+          path: native/one/ps5-fg-tester.elf
