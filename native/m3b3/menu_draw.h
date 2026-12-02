@@ -219,7 +219,11 @@ static void md_page_set(int page, const int *ids, int n, const md_state &s)
  * LSFG in SDR, LSFG's rows show with LSFG, "LSFG in HDR" in HDR only) */
 static void md_build_pages(const md_state &s)
 {
-    static const int MAIN[] = {IT_PRESET, IT_MODE, IT_GEN, IT_RCAS, IT_COLOR, IT_TUNING, IT_PATCHES};
+    static const int MAIN[] = {IT_PRESET, IT_MODE,
+#if !G6_NO_LSFG
+                               IT_GEN,
+#endif
+                               IT_RCAS, IT_COLOR, IT_TUNING, IT_PATCHES};
     static const int PATCHES[] = {IT_OVERLAY, IT_BLUR, IT_SKIPINTRO, IT_XML};
     const int gen = s.v[IT_GEN];
     int tuning[MD_MAX_ITEMS], n = 0;

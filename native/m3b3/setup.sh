@@ -75,6 +75,14 @@ fi
 if [ "$G6_MVFG" = 1 ]; then
   python3 "$M3/patch_lsfg_mvfg.py"
 fi
+G6_NO_LSFG=${G6_NO_LSFG:-0}
+if [ "$G6_NO_LSFG" = 1 ]; then
+  if [ "$G6_MVFG" != 1 ] || [ "${G6_OUTPUT_LINEAR:-0}" = 1 ] || [ "${G6_FRAMES_DEVICE_LOCAL:-0}" = 1 ] || [ "${G6_LSFG_QUALITY:-0}" = 1 ]; then
+    echo "setup.sh: G6_NO_LSFG needs MVFG with mapped frames, tiled output and no LSFG quality override" >&2
+    exit 1
+  fi
+  python3 "$M3/patch_lsfg_ringonly.py"
+fi
 # 2c. A/B (G6_FRAMES_DEVICE_LOCAL=1): the frame images go back to device-local, as PS5SX2 has them
 if [ "${G6_FRAMES_DEVICE_LOCAL:-0}" = 1 ]; then
   python3 "$M3/patch_lsfg_frames_devlocal.py"
@@ -106,6 +114,10 @@ echo "#define G6_MULTIGEN $G6_MULTIGEN" >> /tmp/g6_build_config.h
 echo "#define G6_LSFG_QUALITY $G6_LSFG_QUALITY" >> /tmp/g6_build_config.h
 echo "#define G6_MVVIEW $G6_MVVIEW" >> /tmp/g6_build_config.h
 echo "#define G6_MVFG $G6_MVFG" >> /tmp/g6_build_config.h
+echo "#define G6_NO_LSFG $G6_NO_LSFG" >> /tmp/g6_build_config.h
+if [ "$G6_NO_LSFG" = 1 ]; then
+  G6_FSR3=0
+fi
 G6_FSR3=${G6_FSR3:-$G6_MVFG}
 if [ "$G6_FSR3" = 1 ] && [ "$G6_MVFG" != 1 ]; then
   echo "setup.sh: G6_FSR3 needs G6_MVFG=1" >&2

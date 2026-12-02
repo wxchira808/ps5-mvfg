@@ -361,9 +361,14 @@ static void mp_builtin(int k, mp_preset &p)
     if (k == 1) /* SHARP: the best picture */
         p.v[IT_GEN] = G6_FSR3 && pro ? GEN_FSR3 : GEN_MOTION, p.v[IT_RCAS] = 2, p.v[IT_COLOR] = 1;
     else if (k == 2) /* CLEAN UI: LSFG's HUD and menus (over FSR3's picture; the hybrid runs as FSR3 in HDR) */
-        p.v[IT_GEN] = G6_FSR3 ? GEN_HYBRID : GEN_LSFG;
+    {
+        if (G6_NO_LSFG)
+            p.v[IT_HUD] = HUD_ALWAYS;
+        else
+            p.v[IT_GEN] = G6_FSR3 ? GEN_HYBRID : GEN_LSFG;
+    }
     else if (k == 3) /* LIGHT: the least GPU time */
-        p.v[IT_GEN] = GEN_LSFG, p.v[IT_FLOW] = 1, p.v[IT_RCAS] = 0;
+        p.v[IT_GEN] = G6_NO_LSFG ? GEN_MOTION : GEN_LSFG, p.v[IT_FLOW] = G6_NO_LSFG ? 0 : 1, p.v[IT_RCAS] = 0;
 }
 static void mp_builtins(void)
 {
@@ -585,7 +590,7 @@ static bool mp_parse(const char *file, mp_preset &p)
                 vi = MP_AUTO_VAL;
         }
         const int id = ki >= 0 ? MP_KEYS[ki].id : -1;
-        if (id >= 0 && vi >= MD_IT[id].nvals) /* FSR3 / HYBRID in a build without FSR3 */
+        if (id >= 0 && (vi >= MD_IT[id].nvals || (G6_NO_LSFG && id == IT_GEN && vi > GEN_MOTION)))
             vi = -1;
         if (id < 0 || vi == -1)
         {
@@ -711,7 +716,7 @@ static void menu_read_switches(void)
 #if G6_FSR3
     g_ival[IT_GEN] = flag_on("fsr3") ? (flag_on("hybrid") ? GEN_HYBRID : GEN_FSR3) : flag_on("lsfg") ? GEN_LSFG : GEN_MOTION;
 #else
-    g_ival[IT_GEN] = flag_on("lsfg") ? GEN_LSFG : GEN_MOTION; /* MOTION unless /data/ps5-fg-lsfg (mvfg.inc) */
+    g_ival[IT_GEN] = !G6_NO_LSFG && flag_on("lsfg") ? GEN_LSFG : GEN_MOTION;
 #endif
     g_ival[IT_RCAS] = flag_on("rcas-high") ? 3 : flag_on("rcas-med") ? 2 : flag_on("rcas-low") ? 1 : 0;
     g_ival[IT_COLOR] = flag_on("color-cinema") ? 3 : flag_on("color-vivid") ? 2 : flag_on("color-subtle") ? 1 : 0;

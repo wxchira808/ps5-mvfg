@@ -1770,13 +1770,15 @@ extern "C" __attribute__((visibility("default"))) int module_start(long argc, co
     }
 
     /* 3. the player's Lossless.dll -> SPIR-V shader modules */
+#if !G6_NO_LSFG
     const std::string path = lsfg::FindLosslessDll(LSFG_FOLDER);
     lsfg::ShaderModules modules;
     if (lsfg::LoadShaderModules(path, modules) != lsfg::LosslessStatus::Ok)
         return 9;
+#endif
     mark(6);
 
-    /* 4. the LSFG backend */
+    /* 4. the frame backend */
     if (!vkGetPhysicalDeviceFormatProperties) return 12;
     if (!vkCreateSampler) return 13;
     if (!vkCreateComputePipelines) return 14;
@@ -1850,6 +1852,11 @@ extern "C" __attribute__((visibility("default"))) int module_start(long argc, co
 #endif
 
     std::string error;
+    /* The frame backend lives for the lifetime of the module. */
+    g_backend = new lsfg::Backend();
+#if G6_NO_LSFG
+    const bool created = g_backend->CreateImagesOnly(pd, device, allocator, LSFG_W, LSFG_H, LSFG_FORMAT, error);
+#else
     const float g_flow = flow_scale_wanted();
     flog("/data/ps5-worker.txt", "lsfg: optical flow scale %.2f (%s)\n", (double)g_flow,
          g_flow == G6_FLOW_SCALE ? "build default" : "a /data/ps5-fg-flow* override");
@@ -1858,8 +1865,6 @@ extern "C" __attribute__((visibility("default"))) int module_start(long argc, co
 #else
     flog("/data/ps5-worker.txt", "lsfg: LSFG 3.1 performance shader set\n");
 #endif
-    /* global, never freed: the module and its frame loop live for the process */
-    g_backend = new lsfg::Backend();
     /* wide_flow: -1 = auto (probe the driver's storage-image support; ps5vk takes no
      * R8_UNORM storage image, so the flow images go into R32_SFLOAT with the shaders'
      * r8 storage declarations retyped - the port's designed path). 0 forced the R8
@@ -1879,6 +1884,7 @@ extern "C" __attribute__((visibility("default"))) int module_start(long argc, co
         created = g_backend->Create(pd, device, allocator, modules, LSFG_W, LSFG_H, LSFG_FORMAT, g_flow, error, -1);
     }
 #endif
+#endif /* G6_NO_LSFG */
     if (!created)
     {
         int fde = open("/data/ps5-lsfg-err.txt", O_WRONLY | O_CREAT | O_TRUNC, 0777);
@@ -1902,7 +1908,12 @@ extern "C" __attribute__((visibility("default"))) int module_start(long argc, co
      * write it (2026-11-30, a tester's base 13.60 with ShadowMount+: the image and Lossless.dll loaded, no
      * ps5-worker.txt) used to stop here with 11 although everything frame generation needs was up. Carry on: the
      * loader then sees no marker and reports that the game cannot write /data (its verdict 5). */
+#if G6_NO_LSFG
+    flog("/data/ps5-worker.txt", "%s\n", g_backend->Notes().c_str());
+    (void)write_marker("MVFG frame buffers initialized inside the game\n");
+#else
     (void)write_marker("LSFG backend initialized inside the game\n");
+#endif
 
 #if G6_BRINGUP_ONLY
     /* 13.00 foundation test: the in-process loader's file-load + the whole LSFG bring-up (Vulkan
@@ -1926,7 +1937,7 @@ extern "C" __attribute__((visibility("default"))) int module_start(long argc, co
     /* label build: ON again, for 3 frames (counts 0-2) - the warm-up, including the ~5 s first
      * generation, has to happen here: once the hook replaces the game's flips, the game waits on
      * every frame the worker has not flipped yet */
-    static const bool k_run_chain_test = true;
+    static const bool k_run_chain_test = !G6_NO_LSFG;
     if (k_run_chain_test)
     {
         const char *const CHAIN_LOG = "/data/ps5-chain.txt";

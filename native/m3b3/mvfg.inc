@@ -687,13 +687,13 @@ static void mvfg_poll(void)
     /* the generator: MOTION by default (2026-11-30: testers without the old opt-in flag were all on LSFG in SDR);
      * /data/ps5-fg-lsfg picks LSFG (the menu's Generator row writes it). The old /data/ps5-fg-mvfg flag only ever meant
      * MOTION, which is now the default anyway. */
-    const bool mvfg_flag = !sw_on("/data/ps5-fg-lsfg");
+    const bool mvfg_flag = G6_NO_LSFG || !sw_on("/data/ps5-fg-lsfg");
 #if G6_FSR3
     /* MOTION is off only while FSR3 actually runs: selected but not built (yet), or failed to build, MOTION stays on -
      * falling through to LSFG instead brought back its green frames in HDR (fsr3.inc polls first, fsr3_active) */
     const bool fsr3_on = fsr3_active();
 #endif
-    const bool lsfg_hdr = sw_on("/data/ps5-fg-lsfg-hdr"); /* opt-in */
+    const bool lsfg_hdr = !G6_NO_LSFG && sw_on("/data/ps5-fg-lsfg-hdr"); /* opt-in */
     if (lsfg_hdr != g_fg_lsfg_hdr)
     {
         g_fg_lsfg_hdr = lsfg_hdr;

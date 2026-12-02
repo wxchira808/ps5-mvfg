@@ -5,7 +5,7 @@ set -euo pipefail
 TC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$TC/.."; M3="$REPO/native/m3b3"
 (
   . "$TC/env.sh"
-  export G6_MULTIGEN=1 G6_INLINE=1 G6_MVFG=1
+  export G6_MULTIGEN=1 G6_INLINE=1 G6_MVFG=1 G6_NO_LSFG=${G6_NO_LSFG:-${NO_LSFG:-0}}
   bash "$M3/gen_mvfg_spv_h.sh"
   bash "$M3/setup.sh" > /dev/null
   bash "$M3/build-lsfg.sh" > "$TC/module-build.log" 2>&1 || { tail -20 "$TC/module-build.log"; exit 1; }
@@ -16,4 +16,4 @@ TC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$TC/.."; M3="$REPO/nat
   echo "module $(sha256_short "$M3/vk.bin") ($(file_size "$M3/vk.bin") bytes)"
 )
 # the loader payload: the newer payload SDK (toolchain/ps5-payload-sdk), picked by native/one/build.sh itself
-VARIANT=120 TESTER=1 bash "$REPO/native/one/build.sh" | tail -1
+VARIANT=120 TESTER=1 NO_LSFG=${G6_NO_LSFG:-${NO_LSFG:-0}} bash "$REPO/native/one/build.sh"

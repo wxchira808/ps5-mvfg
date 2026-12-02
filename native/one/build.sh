@@ -7,6 +7,7 @@
 #   TESTER=1 (either variant): <name>-tester.elf for other consoles - no Lossless.dll inside (the player copies their own
 #     Lossless Scaling 3.2.2.0 Lossless.dll to /data/ps5-lsfg; checked before anything else). All builds check the
 #     game's code fingerprint (fingerprint.h) before the launch hook writes anything (HANDOFF item 57).
+#   NO_LSFG=1: require a VARIANT=120 module built with G6_NO_LSFG=1. The module marker also enables this automatically.
 #   DIAG=1 (item 58): <name>-diag.elf - a fingerprint mismatch is a logged warning (with the differing bytes) instead
 #     of a stop, to get logs from a tester's different build. The per-write guards stay hard; it may still crash their game.
 set -euo pipefail
@@ -40,6 +41,7 @@ M2R="$(cd "$HERE/../m2r" && pwd)"
 VARIANT=${VARIANT:-120}
 TESTER=${TESTER:-0}
 DIAG=${DIAG:-0}
+NO_LSFG=${NO_LSFG:-0}
 # MODULE_FROM=<a built ps5-fg*.elf / m3b3c*.elf>: take the embedded module out of that payload (its
 # _binary_vk_bin_start/_end symbols) instead of the last m3b3 build's - for building the loader without the module
 # toolchain. It becomes m3b3/vk.bin (VARIANT=120) or one/v60/vk.bin (VARIANT=60).
@@ -94,13 +96,25 @@ want=$(python3 -I -c 'import hashlib,sys; print(hashlib.sha256(b"".join(open(p,"
 grep -q "REGHOOK_SRC_HASH \"$want\"" "$M2R/reghook_blob.h" || {
   echo "m2r/reghook_blob.h is stale (not built from the current reghook.c + reg_shared.h): run native/m2r/build.sh first"; exit 1; }
 DLLO=("$M3/lossless_blob.o")
+if [ "$VARIANT" = 120 ] && grep -aqF "frame ring + outputs only (no Lossless Scaling)" "$VKBIN"; then
+  NO_LSFG=1
+elif [ "$NO_LSFG" = 1 ]; then
+  echo "NO_LSFG=1 requires a VARIANT=120 module built with G6_NO_LSFG=1" >&2
+  exit 1
+fi
+if [ "$NO_LSFG" = 1 ]; then
+  DEFS="$DEFS -DONE_NO_LSFG=1"
+fi
 if [ "$TESTER" = 1 ]; then
-  OUT="${OUT%.elf}-tester.elf"; DEFS="$DEFS -DONE_TESTER=1 -DM3B3C_EMBED_DLL=0"; DLLO=()
+  OUT="${OUT%.elf}-tester.elf"; DEFS="$DEFS -DONE_TESTER=1"
   # no user name in a build for others: the module copy is scrubbed (scrub.py), the result is checked below
   T="$HERE/tester-obj-$VARIANT"; mkdir -p "$T"
   python3 "$HERE/scrub.py" "$VKBIN" "$T/vk.bin" "$(whoami)"
   (cd "$T" && "$LLD_BIN" -m elf_x86_64 -r -b binary -o vk_blob.o vk.bin)
   VKBIN="$T/vk.bin"; VKO="$T/vk_blob.o"
+fi
+if [ "$TESTER" = 1 ] || [ "$NO_LSFG" = 1 ]; then
+  DEFS="$DEFS -DM3B3C_EMBED_DLL=0"; DLLO=()
 fi
 if [ "$DIAG" = 1 ]; then
   OUT="${OUT%.elf}-diag.elf"; DEFS="$DEFS -DONE_DIAG=1"  # fingerprint mismatch -> warning + byte diff; write guards stay hard
@@ -110,8 +124,12 @@ fi
 if [ "${CONTROL:-0}" = 1 ]; then OUT="${OUT%.elf}-control.elf"; DEFS="$DEFS -DONE_CONTROL=1 -DNBUF=0 -DNO_LATE_ALLOC=1"; fi
 rm -f "$HERE/$OUT"
 "$SDK/bin/prospero-clang" -Wall -Wextra -Werror -O2 $DEFS -I"$M2R" -I"$M3" -I"$M2" -o "$HERE/$OUT" \
-  "$HERE/ps5fg.c" "$HERE/part_m2inj.c" "$HERE/part_m3b3c.c" "$VKO" ${DLLO[@]+"${DLLO[@]}"} \
-  2>&1 | grep -v 'no version information' || true
+  "$HERE/ps5fg.c" "$HERE/part_m2inj.c" "$HERE/part_m3b3c.c" "$VKO" "${DLLO[@]}" || {
+    status=$?
+    rm -f "$HERE/$OUT"
+    echo "BUILD FAILED: $OUT" >&2
+    exit "$status"
+  }
 test -s "$HERE/$OUT" || { echo "BUILD FAILED: $OUT"; exit 1; }
 if [ "$TESTER" = 1 ]; then python3 "$HERE/scrub.py" --check "$HERE/$OUT" "$(whoami)" || { rm -f "$HERE/$OUT"; exit 1; }; fi
 echo "$OUT $(sha256_short "$HERE/$OUT") ($(file_size "$HERE/$OUT") bytes); module $(sha256_short "$VKBIN")"

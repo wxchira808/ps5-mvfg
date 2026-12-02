@@ -351,7 +351,7 @@ int main(void) {
             out("wrote /data/ps5-lsfg/Lossless.dll (%zu bytes)\n", off);
         }
     }
-#else
+#elif !defined(ONE_NO_LSFG) || !ONE_NO_LSFG
     out("using the Lossless.dll already in /data/ps5-lsfg (not embedded in this build)\n");
 #endif
 
