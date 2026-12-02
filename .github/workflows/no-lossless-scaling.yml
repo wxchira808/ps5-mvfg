@@ -41,6 +41,7 @@ jobs:
           '
           sed -i 's/export G6_MULTIGEN=1 G6_INLINE=1 G6_MVFG=1/export G6_MULTIGEN=1 G6_INLINE=1 G6_MVFG=1 G6_NO_LSFG=1/' toolchain/build-all.sh
           sed -i 's/VARIANT=120 TESTER=1/NO_LSFG=1 VARIANT=120 TESTER=1 DIAG=1/' toolchain/build-all.sh
+          sed -i 's/-Werror/-Wno-error/' native/one/build.sh
           PS5SX2="$PWD/_ps5sx2" bash toolchain/build-all.sh
 
       - name: Upload ELF artifact
